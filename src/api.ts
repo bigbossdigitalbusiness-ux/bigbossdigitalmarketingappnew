@@ -17,14 +17,80 @@ import type {
   SheetSyncResult,
 } from './types';
 
+const SERVER_URL_STORAGE_KEY = 'bb_server_url';
+const DEFAULT_NATIVE_SERVER_URL =
+  (import.meta as { env?: Record<string, string | undefined> }).env
+    ?.VITE_API_BASE_URL || 'http://192.168.31.210:4000';
+
+export function isNativeApp(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } })
+    .Capacitor;
+  if (cap?.isNativePlatform?.()) return true;
+  return window.location.protocol === 'capacitor:';
+}
+
+function normalizeServerUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '');
+}
+
+export function getServerUrl(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    const saved = localStorage.getItem(SERVER_URL_STORAGE_KEY);
+    if (saved && saved.trim()) return normalizeServerUrl(saved);
+  } catch {
+    // ignore storage errors
+  }
+  return isNativeApp() ? normalizeServerUrl(DEFAULT_NATIVE_SERVER_URL) : '';
+}
+
+export function setServerUrl(url: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const clean = normalizeServerUrl(url);
+    if (clean) {
+      localStorage.setItem(SERVER_URL_STORAGE_KEY, clean);
+    } else {
+      localStorage.removeItem(SERVER_URL_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function resolveApiUrl(url: string): string {
+  if (/^https?:\/\//i.test(url)) return url;
+  const base = getServerUrl();
+  if (!base) return url;
+  return `${base}${url.startsWith('/') ? url : `/${url}`}`;
+}
+
+export function resolveAssetUrl(url: string): string {
+  if (!url) return url;
+  if (/^(https?:|data:|blob:)/i.test(url)) return url;
+  // Bundled static files like /logo.jpg load directly from the APK assets
+  if (!url.startsWith('/uploads/')) return url;
+  const base = getServerUrl();
+  return base ? `${base}${url}` : url;
+}
+
 async function request<T>(url: string, options?: RequestInit): Promise<T> {
-  const res = await fetch(url, {
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options?.headers || {}),
-    },
-    ...options,
-  });
+  const controller = new AbortController();
+  const timeoutId = globalThis.setTimeout(() => controller.abort(), 10_000);
+  let res: Response;
+  try {
+    res = await fetch(resolveApiUrl(url), {
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options?.headers || {}),
+      },
+      signal: controller.signal,
+      ...options,
+    });
+  } finally {
+    globalThis.clearTimeout(timeoutId);
+  }
 
   if (!res.ok) {
     let message = `Request failed (${res.status})`;
@@ -104,7 +170,7 @@ export const api = {
   uploadLogo: async (file: File): Promise<{ logoUrl: string }> => {
     const form = new FormData();
     form.append('logo', file);
-    const res = await fetch('/api/upload-logo', {
+    const res = await fetch(resolveApiUrl('/api/upload-logo'), {
       method: 'POST',
       body: form,
     });
@@ -137,7 +203,7 @@ export const api = {
   ): Promise<{ selfieUrl: string }> => {
     const form = new FormData();
     form.append('selfie', file, filename);
-    const res = await fetch('/api/attendance/upload-selfie', {
+    const res = await fetch(resolveApiUrl('/api/attendance/upload-selfie'), {
       method: 'POST',
       body: form,
     });
@@ -222,7 +288,7 @@ export const api = {
   uploadCourseVideo: async (file: File): Promise<{ videoUrl: string }> => {
     const form = new FormData();
     form.append('video', file);
-    const res = await fetch('/api/courses/upload-video', {
+    const res = await fetch(resolveApiUrl('/api/courses/upload-video'), {
       method: 'POST',
       body: form,
     });

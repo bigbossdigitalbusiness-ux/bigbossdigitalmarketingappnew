@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import {
   BookOpen,
   CalendarCheck,
+  Download,
   LayoutDashboard,
   Mail,
   Map as MapIcon,
@@ -10,7 +11,13 @@ import {
   Users,
   Wallet,
 } from 'lucide-react';
-import { api } from './api';
+import {
+  api,
+  getServerUrl,
+  isNativeApp,
+  resolveAssetUrl,
+  setServerUrl,
+} from './api';
 import {
   type AppSettings,
   type DashboardStats,
@@ -78,6 +85,31 @@ export function App() {
       }
     });
   const [toast, setToast] = useState<string | null>(null);
+  const [connectionError, setConnectionError] = useState<string | null>(null);
+  const [serverUrlDraft, setServerUrlDraft] = useState<string>(() =>
+    getServerUrl()
+  );
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const onBeforeInstallPrompt = (e: Event) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+    return () =>
+      window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt);
+  }, []);
+
+  const handleInstallWebApp = async () => {
+    if (!installPrompt) return;
+    await installPrompt.prompt();
+    const choice = await installPrompt.userChoice.catch(() => null);
+    if (choice?.outcome === 'accepted') {
+      setInstallPrompt(null);
+      showToast('Big Boss Web App installed!');
+    }
+  };
 
   const handleEmployeeChange = (emp: EmployeeProfile | null) => {
     setCurrentEmployee(emp);
@@ -123,8 +155,13 @@ export function App() {
         const updated = leadsRes.leads.find((l) => l.id === selectedLead.id);
         if (updated) setSelectedLead(updated);
       }
-    } catch (err) {
+      setConnectionError(null);
+    } catch (err: any) {
       console.error('Failed to load CRM data:', err);
+      const target = getServerUrl() || window.location.origin;
+      setConnectionError(
+        `Cannot reach server at ${target}. Make sure the server is running and reachable on Wi-Fi.`
+      );
     } finally {
       setLoading(false);
     }
@@ -255,8 +292,11 @@ export function App() {
         <div className="flex items-center gap-3 border-b border-white/10 px-5 py-4">
           <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white p-1">
             <img
-              src={settings.logoUrl || '/logo.jpg'}
+              src={resolveAssetUrl(settings.logoUrl || '/logo.jpg')}
               alt={settings.agencyName}
+              onError={(e) => {
+                e.currentTarget.src = '/logo.jpg';
+              }}
               className="h-full w-full object-contain"
             />
           </div>
@@ -326,6 +366,16 @@ export function App() {
               Google Login / Sign Up
             </button>
           )}
+          {installPrompt && !isNativeApp() && (
+            <button
+              type="button"
+              onClick={handleInstallWebApp}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-sky-400/40 bg-sky-500/20 px-4 py-2 text-xs font-bold text-sky-100 hover:bg-sky-500/30"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Install Web App
+            </button>
+          )}
           {!isEmployeeOnly && (
             <button
               type="button"
@@ -348,8 +398,11 @@ export function App() {
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-200 bg-white/95 px-4 py-2.5 backdrop-blur-xs md:hidden">
           <div className="flex items-center gap-2.5">
             <img
-              src={settings.logoUrl || '/logo.jpg'}
+              src={resolveAssetUrl(settings.logoUrl || '/logo.jpg')}
               alt={settings.agencyName}
+              onError={(e) => {
+                e.currentTarget.src = '/logo.jpg';
+              }}
               className="h-9 w-9 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
             />
             <div>
@@ -360,6 +413,17 @@ export function App() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            {installPrompt && !isNativeApp() && (
+              <button
+                type="button"
+                onClick={handleInstallWebApp}
+                title="Install Web App"
+                className="inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-sky-50 px-2.5 py-1.5 text-xs font-bold text-[#0B2545]"
+              >
+                <Download className="h-3.5 w-3.5" />
+                Install
+              </button>
+            )}
             {currentEmployee ? (
               <button
                 type="button"
@@ -411,6 +475,34 @@ export function App() {
         </header>
 
         <main className="mx-auto max-w-6xl p-4 sm:p-6">
+          {connectionError && (
+            <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 shadow-xs">
+              <p className="font-bold">Server Connection Issue</p>
+              <p className="mt-0.5 text-amber-800">{connectionError}</p>
+              {(isNativeApp() || getServerUrl()) && (
+                <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                  <input
+                    type="url"
+                    value={serverUrlDraft}
+                    onChange={(e) => setServerUrlDraft(e.target.value)}
+                    placeholder="http://192.168.31.210:4000"
+                    className="min-w-[210px] flex-1 rounded-xl border border-amber-300 bg-white px-3 py-1.5 font-mono text-xs text-slate-900 outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setServerUrl(serverUrlDraft);
+                      refreshData();
+                      showToast('Server URL updated, reconnecting...');
+                    }}
+                    className="rounded-xl bg-[#0B2545] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#133866]"
+                  >
+                    Save &amp; Retry
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
           {loading ? (
             <div className="flex h-64 items-center justify-center text-sm font-medium text-slate-500">
               Loading Big Boss Lead CRM...

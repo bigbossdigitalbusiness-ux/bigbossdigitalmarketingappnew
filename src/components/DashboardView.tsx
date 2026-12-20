@@ -12,6 +12,7 @@ import {
   Users,
   Clock,
 } from 'lucide-react';
+import { resolveAssetUrl } from '../api';
 import {
   LEAD_STATUSES,
   STATUS_COLORS,
@@ -62,8 +63,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           <div className="flex items-center gap-4">
             <div className="h-14 w-14 shrink-0 overflow-hidden rounded-2xl bg-white p-1 shadow-md">
               <img
-                src={settings.logoUrl || '/logo.jpg'}
+                src={resolveAssetUrl(settings.logoUrl || '/logo.jpg')}
                 alt={settings.agencyName}
+                onError={(e) => {
+                  e.currentTarget.src = '/logo.jpg';
+                }}
                 className="h-full w-full object-contain"
               />
             </div>

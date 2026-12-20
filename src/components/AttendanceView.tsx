@@ -14,7 +14,7 @@ import {
   Upload,
   UserCheck,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, resolveAssetUrl } from '../api';
 import {
   ATTENDANCE_COLORS,
   ATTENDANCE_STATUSES,
@@ -647,13 +647,13 @@ export const AttendanceView: React.FC<AttendanceViewProps> = ({
                     <div className="flex items-center gap-3">
                       {rec.selfieUrl ? (
                         <a
-                          href={rec.selfieUrl}
+                          href={resolveAssetUrl(rec.selfieUrl)}
                           target="_blank"
                           rel="noreferrer"
                           title="View Selfie"
                         >
                           <img
-                            src={rec.selfieUrl}
+                            src={resolveAssetUrl(rec.selfieUrl)}
                             alt={`${rec.employeeName} selfie`}
                             className="h-12 w-12 rounded-xl border border-slate-200 object-cover shadow-xs"
                           />

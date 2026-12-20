@@ -12,7 +12,7 @@ import {
   SearchCheck,
   Video,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, resolveAssetUrl } from '../api';
 import {
   COURSE_CATEGORIES,
   type Course,
@@ -179,7 +179,7 @@ export const CoursesView: React.FC = () => {
                 ) : (
                   <video
                     key={activeLesson.videoUrl}
-                    src={activeLesson.videoUrl}
+                    src={resolveAssetUrl(activeLesson.videoUrl)}
                     controls
                     playsInline
                     className="aspect-video w-full bg-black"

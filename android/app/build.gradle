@@ -45,8 +45,10 @@ apply from: 'capacitor.build.gradle'
 
 try {
     def servicesJSON = file('google-services.json')
-    if (servicesJSON.text) {
+    if (servicesJSON.text && servicesJSON.text.contains(android.defaultConfig.applicationId)) {
         apply plugin: 'com.google.gms.google-services'
+    } else {
+        logger.info("google-services.json does not match applicationId (${android.defaultConfig.applicationId}), skipping google-services plugin.")
     }
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")

@@ -9,7 +9,7 @@ import {
   RefreshCw,
   Upload,
 } from 'lucide-react';
-import { api } from '../api';
+import { api, getServerUrl, resolveAssetUrl, setServerUrl } from '../api';
 import type { AppSettings } from '../types';
 
 interface SettingsViewProps {
@@ -50,6 +50,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
   const [uploading, setUploading] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [serverUrl, setServerUrlInput] = useState(() => getServerUrl());
 
   useEffect(() => {
     setAgencyName(settings.agencyName);
@@ -85,6 +86,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
     setErrorMsg(null);
     setSavedMsg(null);
     try {
+      setServerUrl(serverUrl);
       const res = await api.updateSettings({
         agencyName,
         googleMapsApiKey,
@@ -149,8 +151,11 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         <div className="mt-4 flex flex-wrap items-center gap-4">
           <div className="h-20 w-20 overflow-hidden rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs">
             <img
-              src={settings.logoUrl || '/logo.jpg'}
+              src={resolveAssetUrl(settings.logoUrl || '/logo.jpg')}
               alt="App Logo"
+              onError={(e) => {
+                e.currentTarget.src = '/logo.jpg';
+              }}
               className="h-full w-full object-contain"
             />
           </div>
@@ -243,6 +248,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({
         onSubmit={handleSaveSettings}
         className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
       >
+        <div>
+          <label className="mb-1 block text-xs font-bold text-slate-700">
+            Backend Server URL (for Mobile APK)
+          </label>
+          <input
+            type="url"
+            value={serverUrl}
+            onChange={(e) => setServerUrlInput(e.target.value)}
+            placeholder="http://192.168.31.210:4000"
+            className="w-full rounded-xl border border-slate-200 px-3.5 py-2.5 font-mono text-xs outline-none focus:border-blue-500"
+          />
+          <p className="mt-1 text-[11px] text-slate-500">
+            Used by the Android APK to sync leads, attendance, and uploads. Leave blank on desktop web.
+          </p>
+        </div>
+
         <div>
           <label className="mb-1 block text-xs font-bold text-slate-700">
             Agency / App Name
